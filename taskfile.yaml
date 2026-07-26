@@ -1,0 +1,69 @@
+version: '3'
+
+vars:
+  MAIN_FILE: main.py
+  SRC_DIR: src
+  LIB_DIR: lib
+  CONFIG_DIR: config
+  REQUIRED_PKGS: logging
+
+tasks:
+  deps:
+    desc: Install required MicroPython packages via mpremote
+    silent: true
+    cmds:
+      - echo "Installing dependencies..."
+      - mpremote mip install {{.REQUIRED_PKGS}}
+
+  reset:
+    desc: Soft reset ESP32 board
+    silent: true
+    cmds:
+      - mpremote reset
+
+  ls:
+    desc: List files on board
+    silent: true
+    cmds:
+      - mpremote fs ls
+
+  clean:
+    desc: Delete all files and folders from board (like MicroPico)
+    silent: true
+    cmds:
+      - echo "Clearing all files from ESP32..."
+      - |
+        mpremote exec "
+        import os
+        def rm(p):
+            for f in os.ilistdir(p):
+                name, flag = f[0], f[1]
+                path = p + '/' + name if p else name
+                if flag == 0x4000:
+                    rm(path)
+                    os.rmdir(path)
+                else:
+                    os.remove(path)
+        rm('')
+        "
+      - mpremote reset
+
+  upload:
+    desc: Upload project files to ESP32
+    silent: true
+    cmds:
+      - echo "Uploading files to ESP32..."
+      - "mpremote fs cp -r {{.SRC_DIR}} {{.LIB_DIR}} {{.CONFIG_DIR}} {{.MAIN_FILE}} :"
+
+  run:
+    desc: Upload and run main.py in REPL
+    silent: true
+    cmds:
+      - mpremote soft-reset run {{.MAIN_FILE}}
+
+  dev:
+    desc: Upload project and start REPL console
+    silent: true
+    cmds:
+      - task: upload
+      - mpremote repl
