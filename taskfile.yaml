@@ -5,6 +5,7 @@ vars:
   SRC_DIR: src
   LIB_DIR: lib
   CONFIG_DIR: config
+  BUILD_DIR: build
   REQUIRED_PKGS: logging
 
 tasks:
@@ -14,6 +15,32 @@ tasks:
     cmds:
       - echo "Installing dependencies..."
       - mpremote mip install {{.REQUIRED_PKGS}}
+
+  compile:
+    desc: Compile .py files into .mpy
+    silent: true
+    cmds:
+      - echo "Compiling to bytecode..."
+      - rm -rf {{.BUILD_DIR}}
+      - mkdir -p {{.BUILD_DIR}}
+      - cp -r {{.SRC_DIR}} {{.LIB_DIR}} {{.CONFIG_DIR}} {{.BUILD_DIR}}/
+      - |
+        find {{.BUILD_DIR}} -name "*.py" -exec mpy-cross {} \; -exec rm {} \;
+
+  upload:
+    desc: Upload compiled files and main.py to ESP32
+    deps: [compile]
+    silent: true
+    cmds:
+      - echo "Uploading files to ESP32..."
+      - "mpremote fs cp -r {{.BUILD_DIR}}/* :"
+      - "mpremote fs cp {{.MAIN_FILE}} :"
+
+  clean-build:
+    desc: Remove local build directory
+    silent: true
+    cmds:
+      - rm -rf {{.BUILD_DIR}}
 
   reset:
     desc: Soft reset ESP32 board
@@ -28,7 +55,7 @@ tasks:
       - mpremote fs ls
 
   clean:
-    desc: Delete all files and folders from board (like MicroPico)
+    desc: Delete all files and folders from board
     silent: true
     cmds:
       - echo "Clearing all files from ESP32..."
@@ -48,17 +75,11 @@ tasks:
         "
       - mpremote reset
 
-  upload:
-    desc: Upload project files to ESP32
-    silent: true
-    cmds:
-      - echo "Uploading files to ESP32..."
-      - "mpremote fs cp -r {{.SRC_DIR}} {{.LIB_DIR}} {{.CONFIG_DIR}} {{.MAIN_FILE}} :"
-
   run:
-    desc: Upload and run main.py in REPL
+    desc: Run main.py in REPL
     silent: true
     cmds:
+      - echo "Running main.py..."
       - mpremote soft-reset run {{.MAIN_FILE}}
 
   dev:
